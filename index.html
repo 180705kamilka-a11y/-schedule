@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерактивное расписание по неделям</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --green-bg: #dcfce7;
+    --green-border: #22c55e;
+    --green-text: #14532d;
+    --pink-bg: #fce7f3;
+    --pink-border: #ec4899;
+    --pink-text: #831843;
+    --blue-bg: #e0f2fe;
+    --blue-border: #0ea5e9;
+    --blue-text: #0c4a6e;
+    --amber-bg: #fef3c7;
+    --amber-border: #f59e0b;
+    --amber-text: #78350f;
+  }
+
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .top-bar {
+    max-width: 1100px;
+    margin: 0 auto 14px auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Вкладки недель */
+  .tabs-bar {
+    background: var(--card);
+    padding: 10px 14px;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .tab-item {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    border-radius: 10px;
+    padding: 4px;
+    border: 1px solid transparent;
+    transition: 0.15s;
+  }
+
+  .tab-item.active {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    padding: 6px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    border-radius: 8px;
+  }
+
+  .tab-item.active .tab-btn {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .tab-del {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px 7px;
+    border-radius: 6px;
+    line-height: 1;
+  }
+  .tab-del:hover {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+
+  .add-tab-btn {
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    color: #334155;
+    border-radius: 10px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .add-tab-btn:hover {
+    background: #e2e8f0;
+  }
+
+  /* Панель инструментов */
+  .toolbar {
+    background: var(--card);
+    padding: 10px 14px;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+
+  .btn-secondary {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+  }
+  .btn-secondary:hover { background: #e2e8f0; }
+
+  .btn-danger {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  .btn-danger:hover { background: #fecaca; }
+
+  .hint {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* Область расписания (для скриншота) */
+  #capture-area {
+    max-width: 1100px;
+    margin: 0 auto;
+    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    padding: 24px;
+    border-radius: 24px;
+  }
+
+  .schedule-card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid #f1f5f9;
+  }
+
+  .editable-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text);
+    margin: 0 0 6px 0;
+    outline: none;
+    border-radius: 8px;
+    padding: 2px 8px;
+    display: inline-block;
+  }
+  .editable-title:focus, .editable-subtitle:focus, .day-title:focus {
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px #93c5fd;
+  }
+
+  .editable-subtitle {
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 600;
+    margin: 0;
+    outline: none;
+    border-radius: 8px;
+    padding: 2px 8px;
+    display: inline-block;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .day-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+  }
+
+  .day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #e2e8f0;
+    border-radius: 10px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+  }
+
+  .day-title {
+    font-weight: 700;
+    font-size: 15px;
+    outline: none;
+    border-radius: 6px;
+    padding: 2px 4px;
+    flex: 1;
+  }
+
+  .add-slot-btn {
+    background: #ffffff;
+    border: none;
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 16px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  .add-slot-btn:hover { background: var(--primary); color: #fff; }
+
+  .lessons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+
+  .lesson {
+    border-radius: 12px;
+    padding: 10px 12px;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .lesson:hover {
+    transform: translateY(-1px);
+  }
+
+  .lesson.green { background: var(--green-bg); border-left: 5px solid var(--green-border); color: var(--green-text); }
+  .lesson.pink  { background: var(--pink-bg);  border-left: 5px solid var(--pink-border);  color: var(--pink-text); }
+  .lesson.blue  { background: var(--blue-bg);  border-left: 5px solid var(--blue-border);  color: var(--blue-text); }
+  .lesson.amber { background: var(--amber-bg); border-left: 5px solid var(--amber-border); color: var(--amber-text); }
+
+  .lesson-time {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
+    margin-bottom: 2px;
+  }
+
+  .lesson-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .empty-label {
+    color: #94a3b8;
+    font-size: 13px;
+    font-style: italic;
+    text-align: center;
+    margin: auto 0;
+    padding: 16px 0;
+  }
+
+  /* Режим чистого просмотра / скриншота */
+  body.preview-mode .add-slot-btn,
+  body.preview-mode .edit-banner,
+  body.preview-mode .tabs-bar {
+    display: none !important;
+  }
+
+  /* Модальное окно */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: #fff;
+    border-radius: 20px;
+    padding: 22px;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+  }
+
+  .modal h3 {
+    margin: 0 0 14px 0;
+    font-size: 18px;
+  }
+
+  .field {
+    margin-bottom: 12px;
+  }
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .color-picker {
+    display: flex;
+    gap: 10px;
+  }
+  .color-opt {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 3px solid transparent;
+  }
+  .color-opt.selected { border-color: #0f172a; transform: scale(1.08); }
+  .color-opt.green { background: #22c55e; }
+  .color-opt.pink  { background: #ec4899; }
+  .color-opt.blue  { background: #0ea5e9; }
+  .color-opt.amber { background: #f59e0b; }
+
+  .modal-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  @media print {
+    .top-bar { display: none; }
+    body { background: #fff; padding: 0; }
+    #capture-area { padding: 0; background: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <!-- Вкладки недель -->
+  <div class="tabs-bar" id="tabsBar"></div>
+
+  <!-- Панель управления -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="btn btn-primary" onclick="togglePreview()" id="previewBtn">👁 Режим для скриншота</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 Сохранить в PDF</button>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-secondary" onclick="exportData()">⬇ Сохранить копию</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">⬆ Загрузить</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      <button class="btn btn-danger" onclick="resetSchedule()">↺ Сброс</button>
+    </div>
+  </div>
+</div>
+
+<div id="capture-area">
+  <div class="schedule-card">
+    <div class="header">
+      <div><div class="editable-title" contenteditable="true" id="mainTitle" oninput="saveText()"></div></div>
+      <div><div class="editable-subtitle" contenteditable="true" id="subTitle" oninput="saveText()"></div></div>
+      <div class="hint edit-banner" style="margin-top:6px;">Нажмите на заголовок, чтобы переименовать вкладку и шапку, или на «+» для добавления урока</div>
+    </div>
+    <div class="grid" id="daysGrid"></div>
+  </div>
+</div>
+
+<!-- Модальное окно редактирования урока -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Урок</h3>
+    <div class="field">
+      <label>Время</label>
+      <input type="text" id="slotTime" placeholder="Например: 10:00 – 11:00">
+    </div>
+    <div class="field">
+      <label>Ученик / Группа</label>
+      <input type="text" id="slotName" placeholder="Например: Екатерина">
+    </div>
+    <div class="field">
+      <label>Цвет карточки</label>
+      <div class="color-picker">
+        <div class="color-opt green selected" data-color="green" onclick="selectColor('green')"></div>
+        <div class="color-opt pink" data-color="pink" onclick="selectColor('pink')"></div>
+        <div class="color-opt blue" data-color="blue" onclick="selectColor('blue')"></div>
+        <div class="color-opt amber" data-color="amber" onclick="selectColor('amber')"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="deleteBtn" onclick="deleteSlot()">Удалить</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+        <button class="btn btn-primary" onclick="saveSlot()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "teacher_schedule_weeks_v2";
+
+const DEFAULT_WEEKS = [
+  {
+    id: "week_1",
+    tabName: "Текущая (21–27 дек)",
+    title: "РАСПИСАНИЕ · DECEMBER 21–27",
+    subtitle: "Катя 2 • Даша 2 • Кристина 1",
+    days: [
+      {
+        name: "Понедельник, 21",
+        slots: [
+          { time: "11:00 – 12:30", name: "Группа С1", color: "pink" },
+          { time: "13:00 – 14:00", name: "Набиля", color: "green" },
+          { time: "17:00 – 18:00", name: "Кристина", color: "green" },
+          { time: "19:00 – 20:00", name: "Ирина", color: "green" },
+          { time: "20:30 – 21:30", name: "Иман & Иман", color: "green" }
+        ]
+      },
+      {
+        name: "Вторник, 22",
+        slots: [
+          { time: "13:00 – 14:00", name: "Турецкий", color: "pink" }
+        ]
+      },
+      {
+        name: "Среда, 23",
+        slots: [
+          { time: "10:00 – 11:00", name: "Екатерина", color: "green" },
+          { time: "12:00 – 13:00", name: "Оля", color: "pink" },
+          { time: "19:30 – 20:30", name: "Ира", color: "green" }
+        ]
+      },
+      {
+        name: "Четверг, 24",
+        slots: [
+          { time: "09:00 – 10:00", name: "Юля & Настя", color: "green" },
+          { time: "10:00 – 11:00", name: "Екатерина", color: "green" },
+          { time: "12:00 – 13:00", name: "Карина", color: "green" }
+        ]
+      },
+      {
+        name: "Пятница, 25",
+        slots: []
+      },
+      {
+        name: "Суббота, 26",
+        slots: [
+          { time: "09:00 – 10:00", name: "Юля & Настя", color: "green" },
+          { time: "10:00 – 11:00", name: "Риана", color: "green" },
+          { time: "12:00 – 13:00", name: "Карина", color: "green" },
+          { time: "13:00 – 14:00", name: "Иман & Иман", color: "green" }
+        ]
+      },
+      {
+        name: "Воскресенье, 27",
+        slots: []
+      }
+    ]
+  },
+  {
+    id: "week_2",
+    tabName: "Следующая (28 дек – 3 янв)",
+    title: "РАСПИСАНИЕ · DEC 28 – JAN 3",
+    subtitle: "Заметки на следующую неделю",
+    days: [
+      { name: "Понедельник, 28", slots: [] },
+      { name: "Вторник, 29", slots: [] },
+      { name: "Среда, 30", slots: [] },
+      { name: "Четверг, 31", slots: [] },
+      { name: "Пятница, 1", slots: [] },
+      { name: "Суббота, 2", slots: [] },
+      { name: "Воскресенье, 3", slots: [] }
+    ]
+  }
+];
+
+let appState = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+  activeIdx: 0,
+  weeks: JSON.parse(JSON.stringify(DEFAULT_WEEKS))
+};
+
+let editDayIdx = null;
+let editSlotIdx = null;
+let selectedColor = "green";
+
+function currentWeek() {
+  if (appState.activeIdx >= appState.weeks.length) appState.activeIdx = 0;
+  return appState.weeks[appState.activeIdx];
+}
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+}
+
+function switchTab(idx) {
+  appState.activeIdx = idx;
+  persist();
+  render();
+}
+
+function addNewWeek(copyCurrent) {
+  const src = currentWeek();
+  const newNum = appState.weeks.length + 1;
+  const newWeek = copyCurrent
+    ? JSON.parse(JSON.stringify(src))
+    : {
+        title: `РАСПИСАНИЕ · НЕДЕЛЯ ${newNum}`,
+        subtitle: "Заметки на неделю",
+        days: [
+          { name: "Понедельник", slots: [] },
+          { name: "Вторник", slots: [] },
+          { name: "Среда", slots: [] },
+          { name: "Четверг", slots: [] },
+          { name: "Пятница", slots: [] },
+          { name: "Суббота", slots: [] },
+          { name: "Воскресенье", slots: [] }
+        ]
+      };
+
+  newWeek.id = "week_" + Date.now();
+  newWeek.tabName = copyCurrent ? `${src.tabName} (копия)` : `Неделя ${newNum}`;
+  if (copyCurrent) {
+    newWeek.title = `${src.title} (КОПИЯ)`;
+  }
+
+  appState.weeks.push(newWeek);
+  appState.activeIdx = appState.weeks.length - 1;
+  persist();
+  render();
+}
+
+function deleteWeek(idx, e) {
+  e.stopPropagation();
+  if (appState.weeks.length <= 1) {
+    alert("Нельзя удалить последнюю вкладку.");
+    return;
+  }
+  if (confirm(`Удалить вкладку «${appState.weeks[idx].tabName}»?`)) {
+    appState.weeks.splice(idx, 1);
+    if (appState.activeIdx >= appState.weeks.length) {
+      appState.activeIdx = appState.weeks.length - 1;
+    }
+    persist();
+    render();
+  }
+}
+
+function saveText() {
+  const week = currentWeek();
+  week.title = document.getElementById("mainTitle").innerText;
+  week.subtitle = document.getElementById("subTitle").innerText;
+  // Синхронизируем название вкладки с заголовком, убирая слово "РАСПИСАНИЕ · "
+  const cleanTab = week.title.replace(/^РАСПИСАНИЕ\s*[·:-]?\s*/i, "").trim();
+  if (cleanTab) {
+    week.tabName = cleanTab.slice(0, 26);
+    renderTabs();
+  }
+  persist();
+}
+
+function saveDayName(idx, el) {
+  currentWeek().days[idx].name = el.innerText;
+  persist();
+}
+
+function renderTabs() {
+  const tabsBar = document.getElementById("tabsBar");
+  tabsBar.innerHTML = "";
+
+  appState.weeks.forEach((w, idx) => {
+    const item = document.createElement("div");
+    item.className = "tab-item" + (idx === appState.activeIdx ? " active" : "");
+
+    const btn = document.createElement("button");
+    btn.className = "tab-btn";
+    btn.innerText = w.tabName;
+    btn.onclick = () => switchTab(idx);
+    item.appendChild(btn);
+
+    if (appState.weeks.length > 1) {
+      const del = document.createElement("button");
+      del.className = "tab-del";
+      del.title = "Удалить вкладку";
+      del.innerText = "×";
+      del.onclick = (e) => deleteWeek(idx, e);
+      item.appendChild(del);
+    }
+
+    tabsBar.appendChild(item);
+  });
+
+  const addEmptyBtn = document.createElement("button");
+  addEmptyBtn.className = "add-tab-btn";
+  addEmptyBtn.innerText = "+ Пустая неделя";
+  addEmptyBtn.onclick = () => addNewWeek(false);
+  tabsBar.appendChild(addEmptyBtn);
+
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "add-tab-btn";
+  copyBtn.innerText = "❐ Дублировать текущую";
+  copyBtn.onclick = () => addNewWeek(true);
+  tabsBar.appendChild(copyBtn);
+}
+
+function render() {
+  renderTabs();
+
+  const week = currentWeek();
+  document.getElementById("mainTitle").innerText = week.title;
+  document.getElementById("subTitle").innerText = week.subtitle;
+
+  const grid = document.getElementById("daysGrid");
+  grid.innerHTML = "";
+
+  week.days.forEach((day, dIdx) => {
+    const box = document.createElement("div");
+    box.className = "day-box";
+
+    const header = document.createElement("div");
+    header.className = "day-header";
+    header.innerHTML = `
+      <div class="day-title" contenteditable="true" oninput="saveDayName(${dIdx}, this)">${day.name}</div>
+      <button class="add-slot-btn" title="Добавить занятие" onclick="openModal(${dIdx}, null)">+</button>
+    `;
+    box.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "lessons-list";
+
+    if (day.slots.length === 0) {
+      list.innerHTML = `<div class="empty-label">Нет занятий</div>`;
+    } else {
+      day.slots.forEach((slot, sIdx) => {
+        const card = document.createElement("div");
+        card.className = `lesson ${slot.color || 'green'}`;
+        card.onclick = () => openModal(dIdx, sIdx);
+        card.innerHTML = `
+          <div class="lesson-time">${slot.time}</div>
+          <div class="lesson-name">${slot.name}</div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    box.appendChild(list);
+    grid.appendChild(box);
+  });
+}
+
+function openModal(dIdx, sIdx) {
+  editDayIdx = dIdx;
+  editSlotIdx = sIdx;
+  const week = currentWeek();
+  const isNew = sIdx === null;
+
+  document.getElementById("modalTitle").innerText = isNew ? `Добавить: ${week.days[dIdx].name}` : "Редактировать занятие";
+  document.getElementById("deleteBtn").style.display = isNew ? "none" : "inline-flex";
+
+  if (isNew) {
+    document.getElementById("slotTime").value = "10:00 – 11:00";
+    document.getElementById("slotName").value = "";
+    selectColor("green");
+  } else {
+    const slot = week.days[dIdx].slots[sIdx];
+    document.getElementById("slotTime").value = slot.time;
+    document.getElementById("slotName").value = slot.name;
+    selectColor(slot.color || "green");
+  }
+
+  document.getElementById("modalBackdrop").classList.add("open");
+  document.getElementById("slotName").focus();
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+}
+
+function selectColor(color) {
+  selectedColor = color;
+  document.querySelectorAll(".color-opt").forEach(el => {
+    el.classList.toggle("selected", el.dataset.color === color);
+  });
+}
+
+function saveSlot() {
+  const week = currentWeek();
+  const time = document.getElementById("slotTime").value.trim() || "Время не указано";
+  const name = document.getElementById("slotName").value.trim() || "Ученик";
+
+  const entry = { time, name, color: selectedColor };
+  if (editSlotIdx === null) {
+    week.days[editDayIdx].slots.push(entry);
+  } else {
+    week.days[editDayIdx].slots[editSlotIdx] = entry;
+  }
+  week.days[editDayIdx].slots.sort((a, b) => a.time.localeCompare(b.time));
+
+  persist();
+  render();
+  closeModal();
+}
+
+function deleteSlot() {
+  if (editSlotIdx !== null) {
+    currentWeek().days[editDayIdx].slots.splice(editSlotIdx, 1);
+    persist();
+    render();
+  }
+  closeModal();
+}
+
+function togglePreview() {
+  const isPreview = document.body.classList.toggle("preview-mode");
+  const btn = document.getElementById("previewBtn");
+  btn.innerText = isPreview ? "✏️ Вернуться к правкам" : "👁 Режим для скриншота";
+}
+
+function resetSchedule() {
+  if (confirm("Сбросить все вкладки к исходному расписанию?")) {
+    appState = {
+      activeIdx: 0,
+      weeks: JSON.parse(JSON.stringify(DEFAULT_WEEKS))
+    };
+    persist();
+    render();
+  }
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "schedule_all_weeks.json";
+  a.click();
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && Array.isArray(parsed.weeks)) {
+        appState = parsed;
+        persist();
+        render();
+      } else {
+        alert("Неверный формат файла.");
+      }
+    } catch {
+      alert("Не удалось прочитать файл.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+render();
+</script>
+</body>
+</html>
